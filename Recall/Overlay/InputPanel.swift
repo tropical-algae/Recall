@@ -4,20 +4,20 @@ import Carbon.HIToolbox
 enum PanelInput: Equatable {
     case arrow(Direction), undo, cancel
 
-    init(keyCode: Int) {
-        switch keyCode {
-        case kVK_UpArrow: self = .arrow(.up)
-        case kVK_DownArrow: self = .arrow(.down)
-        case kVK_LeftArrow: self = .arrow(.left)
-        case kVK_RightArrow: self = .arrow(.right)
-        case kVK_Delete, kVK_ForwardDelete: self = .undo
-        default: self = .cancel
+    init(keyCode: Int, keys: DirectionKeys = .arrowsOnly) {
+        if let direction = keys.direction(keyCode) {
+            self = .arrow(direction)
+        } else {
+            self = keyCode == kVK_Delete || keyCode == kVK_ForwardDelete ? .undo : .cancel
         }
     }
 }
 
 /// The app stays inactive. Only this temporary key window gets the arrow events.
 final class InputPanel: NSPanel {
+    var hold: HoldKey?
+    var holdChanged: ((Bool) -> Void)?
+    var keys = DirectionKeys.arrowsOnly
     var receive: ((PanelInput) -> Void)?
     var lostFocus: (() -> Void)?
     private let shortcutFlags: NSEvent.ModifierFlags = [.command, .option, .control, .shift]
@@ -57,6 +57,17 @@ final class InputPanel: NSPanel {
         if event.type == .flagsChanged || event.type == .keyDown {
             rollingModifiers.formIntersection(event.modifierFlags)
         }
+        if let hold {
+            if let flag = hold.flag, event.type == .flagsChanged || event.type == .keyDown {
+                let pressed = event.modifierFlags.contains(flag)
+                if pressed { rollingModifiers.insert(flag) }
+                holdChanged?(pressed)
+            } else if hold.flag == nil, event.type == .keyUp || event.type == .keyDown,
+                      Int(event.keyCode) == hold.code {
+                if !event.isARepeat { holdChanged?(event.type == .keyDown) }
+                return
+            }
+        }
         guard event.type == .keyDown, let receive else {
             super.sendEvent(event)
             return
@@ -66,6 +77,6 @@ final class InputPanel: NSPanel {
             receive(.cancel)
             return
         }
-        receive(PanelInput(keyCode: Int(event.keyCode)))
+        receive(PanelInput(keyCode: Int(event.keyCode), keys: keys))
     }
 }

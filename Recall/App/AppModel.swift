@@ -13,6 +13,9 @@ final class AppModel: ObservableObject {
     // These names form the on-disk preferences format across releases.
     private enum Key {
         static let commands = "commands.v1"
+        static let hold = "holdKey"
+        static let holdEnabled = "holdEnabled"
+        static let directionKeys = "directionKeys"
         static let hotKey = "hotKey"
         static let commandOrder = "commandOrder"
         static let recentLimit = "recentLimit"
@@ -34,6 +37,22 @@ final class AppModel: ObservableObject {
     @Published private(set) var commands: [Command]
     @Published private(set) var hotKey: HotKey
     @Published private(set) var hotKeyError: String?
+    @Published var holdKey: HoldKey? {
+        didSet { defaults.set(holdKey.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.hold) }
+    }
+    @Published var holdEnabled: Bool {
+        didSet { defaults.set(holdEnabled, forKey: Key.holdEnabled) }
+    }
+
+    func activeHold() -> HoldKey? {
+        guard holdEnabled, let holdKey, hotKey.members.contains(holdKey) else { return nil }
+        let risk = HoldRisk(key: holdKey, chord: hotKey, reserved: HotKey.systemShortcuts())
+        return risk.usable(directionKeys) ? holdKey : nil
+    }
+
+    @Published var directionKeys: DirectionKeys {
+        didSet { defaults.set(directionKeys.rawValue, forKey: Key.directionKeys) }
+    }
     @Published var commandOrder: CommandOrder {
         didSet { defaults.set(commandOrder.rawValue, forKey: Key.commandOrder) }
     }
@@ -110,6 +129,9 @@ final class AppModel: ObservableObject {
             ? Command.examples()
             : decode([Command].self, forKey: Key.commands) ?? []
         hotKey = decode(HotKey.self, forKey: Key.hotKey) ?? .defaultValue
+        holdKey = decode(HoldKey.self, forKey: Key.hold)
+        holdEnabled = defaults.bool(forKey: Key.holdEnabled)
+        directionKeys = DirectionKeys(rawValue: defaults.string(forKey: Key.directionKeys) ?? "") ?? .arrowsOnly
         commandOrder = defaults.string(forKey: Key.commandOrder).flatMap(CommandOrder.init(rawValue:)) ?? .recent
         recentLimit = min(8, max(1, defaults.integer(forKey: Key.recentLimit)))
         storedVolume = Self.volume(defaults.object(forKey: Key.soundVolume) as? Double ?? Self.defaultSoundVolume)

@@ -5,6 +5,15 @@ import Carbon.HIToolbox
 struct PrototypeChecks {
     @MainActor static func main() {
         _ = NSApplication.shared
+        for (key, direction) in DirectionKeys.letters {
+            precondition(PanelInput(keyCode: key) == .cancel)
+            precondition(PanelInput(keyCode: key, keys: .wasd) == .arrow(direction))
+            precondition(PanelInput(keyCode: key, keys: .both) == .arrow(direction))
+        }
+        for (key, direction) in DirectionKeys.arrows {
+            precondition(PanelInput(keyCode: key, keys: .wasd) == .cancel)
+            precondition(PanelInput(keyCode: key, keys: .both) == .arrow(direction))
+        }
         let panel = InputPanel()
         precondition(!panel.canBecomeKey && !panel.canBecomeMain && panel.ignoresMouseEvents)
         precondition(panel.styleMask.contains(.nonactivatingPanel))

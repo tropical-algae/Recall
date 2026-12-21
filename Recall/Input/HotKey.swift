@@ -119,25 +119,29 @@ struct HotKey: Codable, Equatable {
         return "macOS 未允许注册 \(display)（\(status)）。请换一个键或添加修饰键。"
     }
 
-    // Check configured shortcuts only at registration. Fall back to common defaults
-    // if the symbolic hotkey service is unavailable.
-    @MainActor private var reservedBySystem: Bool {
+    @MainActor static func systemShortcuts() -> [HotKey]? {
         var shortcuts: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&shortcuts) == noErr,
-              let entries = shortcuts?.takeRetainedValue() as? [[String: NSNumber]] else {
+              let entries = shortcuts?.takeRetainedValue() as? [[String: NSNumber]] else { return nil }
+        return entries.compactMap { entry in
+            guard entry[kHISymbolicHotKeyEnabled as String]?.boolValue == true,
+                  let code = entry[kHISymbolicHotKeyCode as String]?.uint32Value,
+                  let bits = entry[kHISymbolicHotKeyModifiers as String]?.uint32Value else { return nil }
+            var shortcut = HotKey(keyCode: code, modifiers: bits)
+            if shortcut.hasImplicitFn { shortcut.modifiers &= ~UInt32(kEventKeyModifierFnMask) }
+            return shortcut
+        }
+    }
+
+    @MainActor private var reservedBySystem: Bool {
+        guard let shortcuts = Self.systemShortcuts() else {
             if keyCode == kVK_Space {
                 return [cmdKey, controlKey, controlKey | cmdKey, controlKey | optionKey, cmdKey | optionKey].contains(Int(modifiers))
             }
             return modifiers == (shiftKey | cmdKey) &&
                 [kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6].contains(Int(keyCode))
         }
-        let ignored: UInt32 = hasImplicitFn ? UInt32(kEventKeyModifierFnMask) : 0
-        return entries.contains { entry in
-            guard entry[kHISymbolicHotKeyEnabled as String]?.boolValue == true,
-                  entry[kHISymbolicHotKeyCode as String]?.uint32Value == keyCode,
-                  let bits = entry[kHISymbolicHotKeyModifiers as String]?.uint32Value else { return false }
-            return bits & ~ignored == modifiers
-        }
+        return shortcuts.contains(self)
     }
 }
 

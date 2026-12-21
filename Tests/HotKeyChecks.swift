@@ -10,7 +10,42 @@ enum HotKeyChecks {
                          isARepeat: repeated, keyCode: UInt16(code))!
     }
 
+    static func checkHold() {
+        let chord = HotKey.defaultValue
+        let space = HoldKey(code: kVK_Space)
+        let control = HoldKey(code: kVK_Control)
+        let arrow = HotKey(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(controlKey))
+        let w = HotKey(keyCode: UInt32(kVK_ANSI_W), modifiers: UInt32(controlKey))
+        precondition(chord.members.first == space && chord.members.contains(control))
+        let plain = HotKey(keyCode: UInt32(kVK_LeftArrow), modifiers: 0)
+        let defaults = HoldRisk(key: space, chord: chord, reserved: [plain, arrow])
+        precondition(defaults.compatible(.arrowsOnly) && defaults.transient(.both) != nil)
+        precondition(defaults.transient(.wasd) == nil)
+        let combo = HotKey(keyCode: UInt32(kVK_UpArrow), modifiers: UInt32(controlKey | shiftKey))
+        precondition(HoldRisk(key: space, chord: chord, reserved: [combo]).transient(.arrowsOnly) != nil)
+        for reserved in [[], [arrow], [w], [arrow, w]] {
+            let risk = HoldRisk(key: control, chord: chord, reserved: reserved)
+            precondition(risk.usable(.arrowsOnly) == !reserved.contains(arrow))
+            precondition(risk.usable(.wasd) == !reserved.contains(w))
+            precondition(risk.usable(.both) == (reserved.count < 2))
+            precondition(HoldRisk(key: space, chord: chord, reserved: reserved).usable(.both))
+        }
+        precondition(!HoldRisk(key: HoldKey(code: kVK_ANSI_W), chord: w, reserved: []).usable(.wasd))
+        let start = ContinuousClock.now
+        var hold = HoldWindow()
+        hold.update(pressed: false, empty: true, at: start)
+        precondition(!hold.expired(at: start + .milliseconds(79)))
+        precondition(hold.expired(at: start + .milliseconds(80)))
+        hold = HoldWindow()
+        hold.update(pressed: false, empty: false, at: start)
+        hold.update(pressed: false, empty: false, at: start + .milliseconds(100))
+        precondition(hold.expired(at: start + .milliseconds(180)))
+        hold.update(pressed: true, empty: false, at: start + .milliseconds(179))
+        precondition(!hold.expired(at: start + .seconds(12)))
+    }
+
     static func main() throws {
+        checkHold()
         let cases: [(NSEvent.ModifierFlags, Int)] = [
             ([], 0), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey), (.control, controlKey),
             ([.shift, .option], shiftKey | optionKey),

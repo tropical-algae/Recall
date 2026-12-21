@@ -11,7 +11,7 @@ xcrun swiftc $args Recall/Core/*.swift Tests/CoreChecks.swift -o "$out/CoreCheck
 "$out/CoreChecks"
 xcrun swiftc $args Recall/Audio/*.swift Tests/AudioChecks.swift -o "$out/AudioChecks"
 "$out/AudioChecks" Recall/Audio/Sounds
-xcrun swiftc $args Recall/Input/HotKey.swift Tests/HotKeyChecks.swift -o "$out/HotKeyChecks"
+xcrun swiftc $args Recall/Core/*.swift Recall/Input/*.swift Tests/HotKeyChecks.swift -o "$out/HotKeyChecks"
 "$out/HotKeyChecks"
 xcrun swiftc $args Recall/App/CommandIconStore.swift Tests/IconChecks.swift -o "$out/IconChecks"
 "$out/IconChecks" Recall/Recall.icns
@@ -19,9 +19,9 @@ xcrun swiftc $args Recall/Settings/LoginItemSetting.swift Tests/LoginItemChecks.
 "$out/LoginItemChecks"
 xcrun swiftc $args $model_sources Tests/ModelChecks.swift -o "$out/ModelChecks"
 "$out/ModelChecks"
-xcrun swiftc $args Recall/Core/*.swift Recall/App/CommandIconStore.swift Recall/Overlay/{InputPanel,HUDSnapshot}.swift Tests/HUDChecks.swift -o "$out/HUDChecks"
+xcrun swiftc $args Recall/Core/*.swift Recall/Input/*.swift Recall/App/CommandIconStore.swift Recall/Overlay/{InputPanel,HUDSnapshot}.swift Tests/HUDChecks.swift -o "$out/HUDChecks"
 "$out/HUDChecks"
-xcrun swiftc $args Recall/Core/*.swift Recall/Overlay/{InputPanel,PanelMotion}.swift Tests/PrototypeChecks.swift -o "$out/PrototypeChecks"
+xcrun swiftc $args Recall/Core/*.swift Recall/Input/*.swift Recall/Overlay/{InputPanel,PanelMotion}.swift Tests/PrototypeChecks.swift -o "$out/PrototypeChecks"
 "$out/PrototypeChecks"
 if [[ "${1:-}" == "--render" ]]; then
     version=$(awk '$1 == "MARKETING_VERSION" {print $3; exit}' Config/Version.xcconfig)
