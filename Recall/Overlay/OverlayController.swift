@@ -113,6 +113,7 @@ final class OverlayController {
                                 phase: .executing, hit: command)
         hud?.snapshot = final
         let token = invocation
+        let started = ContinuousClock.now
         let screenID = panel.screen?.recallDisplayID
         releaseInput()
         model.sound.play(.match)
@@ -121,7 +122,7 @@ final class OverlayController {
         Task { [weak self, model] in
             do {
                 try await model.perform(command)
-                if self?.invocation == token { model.sound.play(.launched) }
+                if self?.invocation == token, started.duration(to: .now) < .seconds(2) { model.sound.play(.launched) }
             } catch {
                 guard let self, self.invocation == token else { return }
                 model.sound.play(.mistake)

@@ -14,7 +14,28 @@ enum Direction: String, Codable, CaseIterable {
 }
 
 enum CommandAction: Codable, Equatable {
+    case runShortcut(id: UUID, name: String)
+    case openURL(String)
     case openApplication(bundleIdentifier: String, path: String)
+}
+
+enum CommandLink {
+    static func parse(_ input: String) -> URL? {
+        var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.rangeOfCharacter(from: .controlCharacters) == nil,
+              value.range(of: "%(?![0-9a-fA-F]{2})", options: .regularExpression) == nil else { return nil }
+        if URLComponents(string: value)?.scheme == nil {
+            guard value.prefix(while: { !"/?#".contains($0) }).contains(".") else { return nil }
+            value = "https://" + value
+        }
+        guard let url = URL(string: value), let scheme = url.scheme?.lowercased(),
+              !["javascript", "data", "file"].contains(scheme),
+              !value.dropFirst(scheme.count + 1).allSatisfy({ "/?#".contains($0) }) else { return nil }
+        if scheme == "http" || scheme == "https" {
+            guard let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        }
+        return url
+    }
 }
 
 struct Command: Codable, Identifiable, Equatable {

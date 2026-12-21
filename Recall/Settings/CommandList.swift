@@ -20,7 +20,7 @@ struct CommandList: View {
     var body: some View {
         if model.commands.isEmpty {
             ContentUnavailableView("还没有指令", systemImage: "arrowkeys",
-                                   description: Text("点击「新建指令」，为常用应用录制一串方向键。"))
+                                   description: Text("点击「新建指令」，为应用、链接或快捷指令录制方向序列。"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -53,7 +53,7 @@ struct CommandList: View {
 
     private var header: some View {
         HStack(spacing: Layout.gap) {
-            Text("应用")
+            Text("目标")
                 .padding(.leading, Layout.handle + Layout.gap)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("方向指令").frame(width: Layout.directions, alignment: .leading)
@@ -84,7 +84,7 @@ struct CommandList: View {
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1).truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .help(command.name)
+                    .help(command.name + " · " + command.action.targetLabel)
                 HStack(spacing: 2) {
                     ForEach(command.sequence.indices, id: \.self) { index in
                         Image(systemName: "arrow.\(command.sequence[index].rawValue)")

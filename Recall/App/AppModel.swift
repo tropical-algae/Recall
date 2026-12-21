@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
 
     // These names form the on-disk preferences format across releases.
     private enum Key {
+        static let extended = "commands.v2"
         static let commands = "commands.v1"
         static let hotKey = "hotKey"
         static let commandOrder = "commandOrder"
@@ -25,6 +26,8 @@ final class AppModel: ObservableObject {
 
     let iconStore: CommandIconStore
     let sound: SoundPlaying
+    let unreadableCommands: Bool
+    var migrated: Bool { defaults.object(forKey: Key.extended) != nil }
     private let defaults: UserDefaults
     private let execute: (CommandAction) async throws -> Void
     private lazy var shortcut = GlobalHotKey { [weak self] in self?.onTrigger?() }
@@ -106,9 +109,10 @@ final class AppModel: ObservableObject {
             defaults.data(forKey: key).flatMap { try? decoder.decode(type, from: $0) }
         }
         // Only a fresh profile gets active examples. An unreadable saved list stays empty.
-        commands = defaults.object(forKey: Key.commands) == nil
-            ? Command.examples()
-            : decode([Command].self, forKey: Key.commands) ?? []
+        let source = defaults.object(forKey: Key.extended) == nil ? Key.commands : Key.extended
+        let saved = decode([Command].self, forKey: source)
+        unreadableCommands = defaults.object(forKey: source) != nil && saved == nil
+        commands = saved ?? (unreadableCommands ? [] : Command.examples())
         hotKey = decode(HotKey.self, forKey: Key.hotKey) ?? .defaultValue
         commandOrder = defaults.string(forKey: Key.commandOrder).flatMap(CommandOrder.init(rawValue:)) ?? .recent
         recentLimit = min(8, max(1, defaults.integer(forKey: Key.recentLimit)))
@@ -161,6 +165,9 @@ final class AppModel: ObservableObject {
         if let issue = CommandValidator.issue(for: command, in: commands) {
             throw LaunchIssue.configuration(issue)
         }
+        if case .openURL(let value) = command.action, CommandLink.parse(value) == nil {
+            throw LaunchIssue.configuration("请输入有效链接。")
+        }
         let index = commands.firstIndex { $0.id == command.id }
         let previous = index.map { commands[$0] }
         var edited = command
@@ -190,6 +197,10 @@ final class AppModel: ObservableObject {
 
     private func discardUnusedIcon(_ id: UUID?) {
         guard let id, !commands.contains(where: { $0.customIconID == id }) else { return }
+        if migrated, let original = defaults.data(forKey: Key.commands) {
+            guard let saved = try? JSONDecoder().decode([Command].self, from: original),
+                  !saved.contains(where: { $0.customIconID == id }) else { return }
+        }
         iconStore.remove(id: id)
         forgetCustomIcon(id)
     }
@@ -203,11 +214,18 @@ final class AppModel: ObservableObject {
 
     // Publish a single snapshot only after the complete edit can be persisted.
     private func updateCommands(skipUnchanged: Bool = false, _ edit: (inout [Command]) -> Void) throws {
+        guard !unreadableCommands else { throw LaunchIssue.configuration("无法读取已有指令，已停止写入。") }
         var updated = commands
         edit(&updated)
         if skipUnchanged && updated == commands { return }
         let data = try JSONEncoder().encode(updated)
-        defaults.set(data, forKey: Key.commands)
+        let extended = migrated || updated.contains {
+            if case .openApplication = $0.action { return false }
+            return true
+        }
+        let key = extended ? Key.extended : Key.commands
+        defaults.set(data, forKey: key)
+        guard defaults.data(forKey: key) == data else { throw LaunchIssue.configuration("无法保存指令。") }
         commands = updated
     }
 

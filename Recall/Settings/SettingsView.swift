@@ -54,7 +54,7 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) { model.remove(command) }
         } message: { command in
-            Text("将删除「\(command.name)」的指令。应用本身会保留。")
+            Text("将删除「\(command.name)」的指令。目标本身会保留。")
         }
         .alert("无法更新指令", isPresented: presenting($saveError)) {
             Button("好") {}
@@ -95,6 +95,9 @@ struct SettingsView: View {
                 }
                 .frame(height: 32)
                 if page == .commands {
+                    if model.unreadableCommands {
+                        Text("无法读取已保存的指令。已停止写入，请从备份恢复配置。").foregroundStyle(.red)
+                    }
                     CommandList(model: model, edit: showEditor,
                                 remove: { pendingRemoval = $0 }, reportError: { saveError = $0 })
                 } else {
@@ -166,6 +169,7 @@ struct SettingsView: View {
         } label: {
             Label("新建指令", systemImage: "plus")
         }
+        .disabled(model.unreadableCommands)
         .keyboardShortcut("n")
         .buttonStyle(.bordered)
     }

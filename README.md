@@ -20,6 +20,8 @@ Press <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>Space</kbd> to bring up your stratagems
 
 <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd>　**Copy that. Terminal is on station.**
 
+- Select **快捷指令** to search for and run a shortcut by its stable identifier. Recall supplies no input.
+- Open websites and custom URL schemes with **链接**. Only save trusted links without secrets. After the first non-app command is saved, older versions see the pre-migration command list.
 - **Deploy fast.** Each arrow lights up as you type. Once you know the sequence, you can call in an app before the panel fades in.
 - **Choose your loadout.** Give each app its own sequence and icon. Set the order yourself or keep your most recent calls at the top.
 - **Always on standby.** Recall lives in the menu bar and works offline without Accessibility or Input Monitoring access.
