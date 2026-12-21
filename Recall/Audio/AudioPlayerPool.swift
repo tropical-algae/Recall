@@ -19,14 +19,22 @@ final class AudioPlayerPool {
         set { engine.mainMixerNode.outputVolume = newValue }
     }
 
-    init(queue: DispatchQueue, engine: AVAudioEngine = AVAudioEngine()) {
+    init(queue: DispatchQueue, engine: AVAudioEngine = AVAudioEngine()) throws {
         self.queue = queue
         self.engine = engine
         players = (0..<Self.capacity).map { _ in AVAudioPlayerNode() }
         available = players
         for player in players {
             engine.attach(player)
+            #if compiler(>=6.4)
+            if #available(macOS 27, *) {
+                try engine.connectNode(player, to: engine.mainMixerNode, format: Self.format)
+            } else {
+                engine.connect(player, to: engine.mainMixerNode, format: Self.format)
+            }
+            #else
             engine.connect(player, to: engine.mainMixerNode, format: Self.format)
+            #endif
         }
         routeChange = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
@@ -54,7 +62,15 @@ final class AudioPlayerPool {
                     self.release(player)
                 }
             }
+            #if compiler(>=6.4)
+            if #available(macOS 27, *) {
+                try player.playAudio()
+            } else {
+                player.play()
+            }
+            #else
             player.play()
+            #endif
         }
     }
 

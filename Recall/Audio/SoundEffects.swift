@@ -57,12 +57,12 @@ final class SoundEffects: SoundPlaying {
             guard gain > 0 else { return }
             let clips = selection.clips(for: cue).compactMap(buffer)
             guard !clips.isEmpty else { return }
-            if pool == nil {
-                let mixer = AudioPlayerPool(queue: queue)
-                mixer.gain = gain
-                pool = mixer
-            }
             do {
+                if pool == nil {
+                    let mixer = try AudioPlayerPool(queue: queue)
+                    mixer.gain = gain
+                    pool = mixer
+                }
                 try pool?.play(clips)
             } catch {
                 // A device may disappear during startup. Retry on the next event.
