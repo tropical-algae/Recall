@@ -20,7 +20,10 @@ plist="$app/Contents/Info.plist"
 [[ $(plutil -extract CFBundleShortVersionString raw "$plist") == "$version" &&
    $(plutil -extract CFBundleVersion raw "$plist") == "$number" ]] ||
     { print -u2 "Built app disagrees with Config/Version.xcconfig"; exit 1; }
-lipo "$app/Contents/MacOS/Recall" -verify_arch arm64 x86_64
+archs=$(lipo -archs "$app/Contents/MacOS/Recall")
+for arch in arm64 x86_64; do
+    [[ " $archs " == *" $arch "* ]] || { print -u2 "Missing $arch in $archs"; exit 1; }
+done
 codesign --verify --all-architectures --deep --strict "$app"
 for clip in Recall/Audio/Sounds/*.wav; do
     cmp "$clip" "$app/Contents/Resources/${clip:t}"

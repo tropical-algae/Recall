@@ -51,7 +51,7 @@ enum AudioChecks {
         let engine = AVAudioEngine()
         let format = AudioPlayerPool.format
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
-        let pool = queue.sync { AudioPlayerPool(queue: queue, engine: engine) }
+        let pool = try queue.sync { try AudioPlayerPool(queue: queue, engine: engine) }
         defer { queue.sync { pool.stop() } }
         let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
         // More clips than the pool can hold. A missing render callback will
@@ -83,7 +83,7 @@ enum AudioChecks {
             let engine = AVAudioEngine()
             let format = AudioPlayerPool.format
             try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
-            let pool = AudioPlayerPool(queue: queue, engine: engine)
+            let pool = try AudioPlayerPool(queue: queue, engine: engine)
             defer { pool.stop() }
             let block = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1024)!
             func render() throws -> [Float] {
