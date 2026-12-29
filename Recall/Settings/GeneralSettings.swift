@@ -10,13 +10,8 @@ struct GeneralSettings: View {
         Form {
             Section("通用") {
                 LoginItemSetting()
-                LabeledContent("全局快捷键") {
-                    HotKeyRecorder(value: model.hotKey, onChange: model.changeHotKey)
-                }
-                .background(SettingsScrollStyle(policy: scrollStyle).allowsHitTesting(false))
-                if let error = model.hotKeyError {
-                    Text(error).font(.callout).foregroundStyle(.red)
-                }
+                ActivationSettings(model: model)
+                    .background(SettingsScrollStyle(policy: scrollStyle).allowsHitTesting(false))
                 LabeledContent("显示顺序") {
                     Picker("显示顺序", selection: $model.commandOrder) {
                         Text("最近使用").tag(CommandOrder.recent)

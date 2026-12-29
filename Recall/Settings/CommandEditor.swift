@@ -77,13 +77,22 @@ struct CommandEditor: View {
         guard key.modifiers.isDisjoint(with: [.control, .command, .option, .shift]) else { return .ignored }
         let action: () -> Void
         switch key.key {
-        case .upArrow: action = { append(.up) }
-        case .downArrow: action = { append(.down) }
-        case .leftArrow: action = { append(.left) }
-        case .rightArrow: action = { append(.right) }
+        case .upArrow where model.directionKeys != .wasd: action = { append(.up) }
+        case .downArrow where model.directionKeys != .wasd: action = { append(.down) }
+        case .leftArrow where model.directionKeys != .wasd: action = { append(.left) }
+        case .rightArrow where model.directionKeys != .wasd: action = { append(.right) }
         case .escape: action = close
         case .delete, .deleteForward, "\u{7F}": action = undo
-        default: return .ignored
+        default:
+            guard model.directionKeys != .arrowsOnly else { return .ignored }
+            let direction: Direction?
+            if let event = NSApp.currentEvent, event.type == .keyDown {
+                direction = DirectionKeys.letters[Int(event.keyCode)]
+            } else {
+                direction = ["w": .up, "a": .left, "s": .down, "d": .right][key.characters.lowercased()]
+            }
+            guard let direction else { return .ignored }
+            action = { append(direction) }
         }
         // Consume repeats so holding an arrow neither records nor moves focus again.
         if key.phase == .down { action() }
@@ -161,7 +170,7 @@ struct CommandEditor: View {
             } else if full {
                 Text("已达长度上限，按 Delete 可撤销最后一步。").foregroundStyle(.secondary)
             } else {
-                Text("直接按方向键或点按上方按钮录入，按 Delete 撤销。").foregroundStyle(.secondary)
+                Text("使用\(model.directionKeys.label)录入，也可点击按钮。Delete 撤销。").foregroundStyle(.secondary)
             }
         }
         .font(.callout)

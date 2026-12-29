@@ -10,16 +10,20 @@ private extension NSScreen {
 final class OverlayController {
     private let model: AppModel
     private let panel: InputPanel
+    private let isPressed: (HoldKey) -> Bool
     let stage = OverlayStage()
     private var session = CommandSession(commands: [])
     private var rowLimit = 5
     private var invocation = UUID()
     private var deadline: DispatchWorkItem?
+    private var holdWindow = HoldWindow()
+    private var holdCheck: Task<Void, Never>?
     private var correction: Task<Void, Never>?
     private(set) var hud: HUDModel?
     private(set) var acceptingInput = false
 
-    init(model: AppModel, panel: InputPanel) {
+    init(model: AppModel, panel: InputPanel, isPressed: @escaping (HoldKey) -> Bool = { $0.pressed }) {
+        self.isPressed = isPressed
         self.model = model
         self.panel = panel
         panel.lostFocus = { [weak self] in
@@ -34,12 +38,16 @@ final class OverlayController {
         }
     }
 
-    func toggle() {
+    func toggle(holding key: HoldKey? = nil) {
         if acceptingInput {
+            if let hold = panel.hold {
+                updateHold(isPressed(hold))
+                return
+            }
             // A global unmodified arrow/Delete is delivered as a registered hot key
             // even inside our panel. Route it back to the live sequence.
             let key = model.hotKey
-            handle(key.modifiers == 0 ? PanelInput(keyCode: Int(key.keyCode)) : .cancel)
+            handle(key.modifiers == 0 ? PanelInput(keyCode: Int(key.keyCode), keys: panel.keys) : .cancel)
             return
         }
         hide()
@@ -57,6 +65,9 @@ final class OverlayController {
             let card = OverlayStage.cardRect(visibleFrame: screen.visibleFrame, height: initial.height)
             panel.setFrame(card, display: false)
             panel.contentView = NSView(frame: CGRect(origin: .zero, size: card.size))
+            panel.hold = key
+            panel.holdChanged = { [weak self] in self?.updateHold($0) }
+            panel.keys = model.directionKeys
             panel.receive = { [weak self] input in self?.handle(input) }
             panel.orderFrontRegardless()
             panel.makeKey()
@@ -64,7 +75,33 @@ final class OverlayController {
         }
         stage.show(on: screen, hud: hud, dim: acceptingInput ? model.dimStrength : 0)
         if acceptingInput { model.sound.play(.open) }
-        setTimeout(.seconds(acceptingInput ? 5 : 2))
+        if acceptingInput, let key {
+            observeHold(key)
+        } else {
+            setTimeout(.seconds(acceptingInput ? 5 : 2))
+        }
+    }
+
+    // A registered chord can swallow the primary key-up. Check only the selected
+    // key while the panel owns input, including the gap before it became key.
+    private func observeHold(_ key: HoldKey) {
+        updateHold(isPressed(key))
+        holdCheck = Task { [weak self] in
+            while !Task.isCancelled {
+                let now = ContinuousClock.now
+                let check = now + .milliseconds(25)
+                let wake = min(check, self?.holdWindow.deadline ?? check)
+                do { try await Task.sleep(until: wake, clock: .continuous) } catch { return }
+                guard !Task.isCancelled, let self, self.panel.hold == key else { return }
+                self.updateHold(self.isPressed(key))
+            }
+        }
+    }
+
+    private func updateHold(_ pressed: Bool) {
+        let now = ContinuousClock.now
+        guard !holdWindow.expired(at: now) else { cancel(); return }
+        holdWindow.update(pressed: pressed, empty: session.input.isEmpty, at: now)
     }
 
     private func makeHUD(_ snapshot: HUDSnapshot, animated: Bool) -> HUDModel {
@@ -74,6 +111,7 @@ final class OverlayController {
 
     private func handle(_ input: PanelInput) {
         guard acceptingInput, let hud else { return }
+        guard !holdWindow.expired(at: .now) else { cancel(); return }
         correction?.cancel()
         switch input {
         case .cancel:
@@ -100,7 +138,7 @@ final class OverlayController {
             case .finished: return
             }
         }
-        setTimeout(.seconds(5))
+        if panel.hold == nil { setTimeout(.seconds(5)) }
     }
 
     private func refresh() {
@@ -154,6 +192,11 @@ final class OverlayController {
 
     private func releaseInput() {
         acceptingInput = false
+        holdCheck?.cancel()
+        holdCheck = nil
+        holdWindow = HoldWindow()
+        panel.hold = nil
+        panel.holdChanged = nil
         deadline?.cancel()
         deadline = nil
         correction?.cancel()

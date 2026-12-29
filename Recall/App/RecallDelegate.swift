@@ -22,7 +22,7 @@ final class RecallDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSW
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        model.onTrigger = { [weak self] in self?.togglePanel() }
+        model.onTrigger = { [weak self] in self?.togglePanel(fromKeyboard: true) }
         hotKeyStatus = model.$hotKey.combineLatest(model.$hotKeyError).sink { [weak item] key, error in
             item?.button?.toolTip = error ?? "Recall  ·  \(key.display)"
             item?.button?.appearsDisabled = error != nil
@@ -78,6 +78,9 @@ final class RecallDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSW
         if model.hotKeyError != nil {
             add("快捷键不可用，请打开设置", #selector(showSettings), "exclamationmark.triangle")
         }
+        if model.holdEnabled && model.activeHold() == nil {
+            add("保持键不可用，暂用点按", #selector(showSettings), "exclamationmark.triangle")
+        }
         let hint = model.hotKeyError == nil ? "     " + model.hotKey.display : ""
         add("呼出指令" + hint, #selector(showPanelFromMenu), "arrowkeys")
         add("设置…", #selector(showSettings), "gearshape", key: ",")
@@ -90,10 +93,10 @@ final class RecallDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSW
         DispatchQueue.main.async { [weak self] in self?.togglePanel() }
     }
 
-    private func togglePanel() {
+    private func togglePanel(fromKeyboard: Bool = false) {
         guard !model.isEditingCommand, NSApp.modalWindow == nil, settings?.attachedSheet == nil else { return }
         if overlay == nil { overlay = OverlayController(model: model, panel: InputPanel()) }
-        overlay?.toggle()
+        overlay?.toggle(holding: fromKeyboard ? model.activeHold() : nil)
     }
 
     @objc private func endSession(_ notification: Notification) {

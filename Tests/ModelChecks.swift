@@ -1,6 +1,24 @@
 import AppKit
 import Carbon.HIToolbox
 
+@MainActor
+private func checkInputPreferences() {
+    let suite = "Recall.InputChecks.\(UUID())"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let model = AppModel(defaults: defaults)
+    precondition(!model.holdEnabled && model.activeHold() == nil)
+    model.holdKey = HoldKey(code: kVK_Space)
+    model.holdEnabled = true
+    let reloaded = AppModel(defaults: defaults)
+    precondition(reloaded.holdEnabled && reloaded.holdKey == model.holdKey)
+    reloaded.holdKey = HoldKey(code: kVK_ANSI_W)
+    precondition(reloaded.activeHold() == nil)
+    precondition(model.directionKeys == .arrowsOnly)
+    model.directionKeys = .both
+    precondition(AppModel(defaults: defaults).directionKeys == .both)
+}
+
 // No windows, hotkey registrations or app launches. Each run has its own preferences domain.
 @main
 @MainActor
@@ -179,6 +197,7 @@ enum ModelChecks {
         defaults.set(-1, forKey: "recentLimit")
         precondition(load().recentLimit == 1)
         precondition(defaults.data(forKey: "commands.v1") == damaged && defaults.data(forKey: "hotKey") == damaged)
+        checkInputPreferences()
         print("Recall model, persistence, resolver and simulated execution checks passed")
     }
 

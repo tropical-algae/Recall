@@ -32,6 +32,7 @@ struct FlowChecks {
         precondition(sounds.volume == 0.3)
         model.soundVolume = 0.71
         precondition(sounds.volume == 0.71)
+        model.directionKeys = .both
         model.footerText = "测试底栏"
         model.panelTransparency = 0.42
         model.recentLimit = 1
@@ -63,7 +64,7 @@ struct FlowChecks {
         precondition(overlay.hud?.snapshot.typed == 1 && overlay.hud?.snapshot.phase == .typing)
         key(kVK_RightArrow)
         precondition(overlay.hud?.snapshot.phase == .mistake(.right))
-        key(kVK_DownArrow)
+        key(kVK_ANSI_S)
         precondition(overlay.hud?.snapshot.typed == 2)
         key(kVK_Delete)
         precondition(overlay.hud?.snapshot.typed == 1)
@@ -232,6 +233,55 @@ private extension FlowChecks {
         precondition(!app.windows.contains { $0 is InputPanel && $0.isVisible })
         print("Menu lifecycle, registered hotkey handler, hold and second press passed")
         try checkEditor(model, spin: spin)
+        try checkHolding(spin: spin)
+    }
+
+    static func checkHolding(spin: (Double) -> Void) throws {
+        let domain = "Recall.HoldChecks.\(UUID())"
+        let prefs = UserDefaults(suiteName: domain)!
+        defer { prefs.removePersistentDomain(forName: domain) }
+        prefs.set(Data("[]".utf8), forKey: "commands.v1")
+        var count = 0
+        let model = AppModel(defaults: prefs, sound: SoundRecorder()) { _ in count += 1 }
+        try model.save(Command(name: "Test", sequence: [.up, .down], action: .openApplication(bundleIdentifier: "app.recall.test", path: "")))
+        model.directionKeys = .both
+        let panel = InputPanel()
+        var pressed = true
+        let controller = OverlayController(model: model, panel: panel, isPressed: { _ in pressed })
+        defer { controller.hide() }
+        let space = HoldKey(code: kVK_Space)
+        func send(_ code: Int, type: NSEvent.EventType = .keyDown) {
+            let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+                                         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                                         context: nil, characters: "", charactersIgnoringModifiers: "",
+                                         isARepeat: false, keyCode: UInt16(code))!
+            panel.sendEvent(event)
+        }
+        controller.toggle(holding: space)
+        spin(5.15)
+        precondition(controller.acceptingInput)
+        send(kVK_UpArrow)
+        pressed = false
+        send(kVK_Space, type: .keyUp)
+        pressed = true
+        send(kVK_Space)
+        spin(0.23)
+        precondition(controller.hud?.snapshot.typed == 1)
+        pressed = false
+        send(kVK_Space, type: .keyUp)
+        send(kVK_ANSI_S)
+        spin(0.1)
+        precondition(!controller.acceptingInput && count == 1)
+        controller.toggle(holding: space)
+        spin(0.16)
+        precondition(!controller.acceptingInput && panel.hold == nil && count == 1)
+        pressed = true
+        controller.toggle(holding: space)
+        send(kVK_ANSI_W)
+        pressed = false
+        spin(0.28)
+        precondition(!controller.acceptingInput && count == 1)
+        print("Hold beyond five seconds, re-grip, grace match, empty and partial timeout passed")
     }
 
     static func checkEditor(_ model: AppModel, spin: (Double) -> Void) throws {

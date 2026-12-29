@@ -116,9 +116,12 @@ struct SettingsChecks {
         try check(!model.isEditingCommand && model.commands == [first, second], "Escape did not cancel edit")
         click(edit)
         try check(model.isEditingCommand, "Row could not reopen after Escape")
+        model.directionKeys = .wasd
+        settle()
         key(kVK_Delete, "\u{7f}")
         key(kVK_RightArrow, "\u{f703}")
-        key(kVK_UpArrow, "\u{f700}", repeated: true)
+        key(kVK_ANSI_D, "d")
+        key(kVK_ANSI_W, "w", repeated: true)
         key(kVK_Return, "\r")
         var changed = first
         changed.sequence = [.up, .right]
