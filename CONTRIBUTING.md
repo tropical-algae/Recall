@@ -29,9 +29,9 @@ The first quality check downloads its tools into `.DerivedData/Tools`. To test t
 CI runs on pushes to `main` and on PRs targeting `main`. Topic branches are checked when a PR opens. Each update checks the whole PR, including its title, and supersedes older runs. Markdown and preview image changes alone skip the macOS build.
 
 1. Fork Recall or create a topic branch if you have write access. Use names such as `feat/command-groups` or `fix/hotkey-repeat`.
-2. Write each commit and the PR title in English using [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Check locally with `cz check --rev-range origin/main..HEAD --allowed-prefixes`.
+2. Write each commit and the PR title in English using [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Check locally with `bash Tools/check-commits.sh origin/main..HEAD`.
 3. Open a PR against `main`. Describe the behavior, include tests and attach a short recording for visible changes. Remove personal information from recordings.
-4. Resolve review threads and wait for checks and approval. Squash merge using the PR title. Mark breaking changes with `!` in the title so the marker survives the squash.
+4. Resolve review threads and wait for checks and approval. Prefer **Squash and merge** using the PR title. Mark breaking changes with `!` in the title so the marker survives the squash. With a standard GitHub merge, CI and release checks still validate every commit in the branch.
 
 | Example | Automatic version change |
 | --- | --- |

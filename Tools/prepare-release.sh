@@ -33,7 +33,7 @@ else
         echo 'No changes since the last release.' | tee -a "$GITHUB_STEP_SUMMARY"
         exit 0
     fi
-    cz check --rev-range "$base..HEAD" --allowed-prefixes
+    bash "$(dirname "$0")/check-commits.sh" "$base..HEAD"
     args=(--yes --changelog --git-output-to-stderr)
     if [[ $last == 0.0.0 ]]; then
         [[ $mode == auto || $mode == major ]] || fail 'The first release must be 1.0.0'

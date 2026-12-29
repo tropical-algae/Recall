@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r .github/requirements.txt
-      - name: Check the squash title
+      - name: Check the PR title
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -47,7 +47,7 @@ jobs:
           fi
           latest=$(git rev-list -1 "$BASE..$TIP")
           if [[ -n "$latest" ]]; then
-            cz check --rev-range "$BASE..$TIP" --allowed-prefixes
+            bash Tools/check-commits.sh "$BASE..$TIP"
           fi
           changed=$(git diff --name-only "$BASE...$TIP" -- . ':(exclude)*.md' ':(exclude)Preview/')
           if [[ -n "$changed" ]]; then

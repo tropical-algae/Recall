@@ -65,8 +65,12 @@ expect_release 1.0.1 2
 commit 'perf: cache icons'
 expect_release 1.0.2 3
 commit 'fix: restore focus after editing'
+git switch -q -c feat/reorder
 commit 'feat(commands): reorder favorites'
+git switch -q main
+git merge -q --no-ff feat/reorder -m 'Merge pull request #3 from contributor/feat/reorder' -m 'feat(commands): reorder favorites'
 expect_release 1.1.0 4
+[[ $(grep -c 'reorder favorites' "$RUNNER_TEMP/recall-notes.md") == 1 ]]
 commit 'feat!: replace legacy bindings'
 expect_release 2.0.0 5
 commit 'refactor(storage): simplify command storage' -m 'BREAKING CHANGE: migrate existing profiles'
@@ -74,8 +78,17 @@ expect_release 3.0.0 6
 grep -Fq 'migrate existing profiles' "$RUNNER_TEMP/recall-notes.md"
 commit 'chore: refresh assets'
 expect_release 3.0.1 7 patch
+git switch -q -c invalid
 commit 'invalid message'
+git switch -q main
+git merge -q --no-ff invalid -m 'Merge pull request #4 from contributor/invalid'
 if prepare auto false >"$tmp/invalid.log" 2>&1; then echo 'Unexpected success for invalid commit' >&2; exit 1; fi
 grep -q 'invalid message' "$tmp/invalid.log"
+commit 'Merge pull request #5 from contributor/fake'
+if bash "$root/Tools/check-commits.sh" 'HEAD^..HEAD' >"$tmp/fake.log" 2>&1; then
+    echo 'Expected a real merge' >&2
+    exit 1
+fi
+grep -q 'Only merge commits' "$tmp/fake.log"
 [[ $(git tag | wc -l | tr -d ' ') == 7 ]]
 echo 'Release checks passed'
