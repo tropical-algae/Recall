@@ -22,7 +22,12 @@ func applicationIcon(for command: Command, store: CommandIconStore = .shared) ->
             return cacheThumbnail(NSImage(cgImage: image, size: NSSize(width: 48, height: 48)), key: key)
         }
     }
-    guard case let .openApplication(identifier, path) = command.action else { return NSImage() }
+    guard case let .openApplication(identifier, path) = command.action else {
+        if let app = command.action.applicationURL { return NSWorkspace.shared.icon(forFile: app.path) }
+        let symbol: String
+        if case .runShortcut = command.action { symbol = "square.stack.3d.up" } else { symbol = "link" }
+        return NSImage(systemSymbolName: symbol, accessibilityDescription: command.action.targetLabel) ?? NSImage()
+    }
     let key = (identifier + "|" + path) as NSString
     if let cached = iconCache.object(forKey: key) { return cached }
     guard let url = command.action.applicationURL else {

@@ -1,9 +1,21 @@
 import AppKit
 
 extension CommandAction {
+    var targetLabel: String {
+        switch self {
+        case .openApplication: return "应用"
+        case .openURL: return "链接"
+        case .runShortcut: return "快捷指令"
+        }
+    }
+
     // Prefer the particular copy chosen by the user. If it moved, ask Launch Services.
     var applicationURL: URL? {
         switch self {
+        case .runShortcut:
+            return NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts")
+        case .openURL(let value):
+            return CommandLink.parse(value).flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
         case .openApplication(let bundleIdentifier, let path):
             let saved = URL(fileURLWithPath: path, isDirectory: true)
             if !path.isEmpty, saved.pathExtension == "app",
@@ -31,6 +43,17 @@ enum LaunchIssue: LocalizedError {
 struct ActionExecutor {
     func execute(_ action: CommandAction) async throws {
         switch action {
+        case .runShortcut(let id, _):
+            _ = try await ShortcutItem.invoke(["run", id.uuidString])
+        case .openURL(let value):
+            guard let url = CommandLink.parse(value) else { throw LaunchIssue.configuration("链接无效，请重新编辑。") }
+            let options = NSWorkspace.OpenConfiguration()
+            options.addsToRecentItems = false
+            do {
+                _ = try await NSWorkspace.shared.open(url, configuration: options)
+            } catch {
+                throw LaunchIssue.configuration("无法打开链接，请检查地址及对应应用。")
+            }
         case .openApplication:
             guard let url = action.applicationURL else { throw LaunchIssue.missing }
             let options = NSWorkspace.OpenConfiguration()

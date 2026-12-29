@@ -28,6 +28,8 @@ enum ModelChecks {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
 
+        try checkLinks()
+        try await checkShortcuts()
         let terminalID = "com.apple.Terminal"
         let path = "/System/Applications/Utilities/Terminal.app"
         let installed = CommandAction.openApplication(bundleIdentifier: terminalID, path: path)
@@ -278,6 +280,65 @@ enum ModelChecks {
         let icon4 = load().commands[0].customIconID!
         model.remove(edit)
         precondition(load().commands.isEmpty && store.read(id: icon4) == nil)
+        try model.save(first, icon: .replace(png))
+        let original = defaults.data(forKey: "commands.v1")
+        let retainedIcon = model.commands[0].customIconID!
+        var replacement = model.commands[0]
+        replacement.action = .openURL("https://example.com")
+        try model.save(replacement, icon: .useApplication)
+        precondition(store.read(id: retainedIcon)?.bytes == png)
+        precondition(defaults.data(forKey: "commands.v1") == original && load().commands.first?.customIconID == nil)
         print("Legacy commands, custom icons, failed writes, restoration, fallback and deletion passed")
+    }
+}
+
+extension ModelChecks {
+    private static func checkShortcuts() async throws {
+        let first = UUID()
+        let second = UUID()
+        let name = "工作 (1) & test"
+        let list = try ShortcutItem.parse("\(name) (\(first))\n\(name) (\(second))\n")
+        precondition(list.map(\.id) == [first, second] && list.allSatisfy { $0.name == name })
+        precondition((try? ShortcutItem.parse("bad output")) == nil)
+        let action = CommandAction.runShortcut(id: first, name: name)
+        let restored = try JSONDecoder().decode(CommandAction.self, from: JSONEncoder().encode(action))
+        precondition(restored == action)
+        let output = try await ShortcutItem.invoke(["run", first.uuidString], executable: "/bin/echo", capture: true)
+        precondition(output == "run \(first)\n")
+        let failed = try? await ShortcutItem.invoke([], executable: "/usr/bin/false")
+        precondition(failed == nil)
+    }
+
+    private static func checkLinks() throws {
+        precondition(CommandLink.parse(" example.com/a%20b?q=1#top ")?.absoluteString == "https://example.com/a%20b?q=1#top")
+        precondition(CommandLink.parse("steam://open/library")?.scheme == "steam")
+        precondition(CommandLink.parse("mailto:test@example.com") != nil)
+        for invalid in ["", "abc", "https://", "https://x/%xx", "https://user:x@host", "file:///tmp/a",
+                        "javascript:alert(1)", "data:,hello", "x://", "a\nb.com"] {
+            precondition(CommandLink.parse(invalid) == nil, invalid)
+        }
+        for address in ["example.com:8080/docs", "example.com:443", "sub.example.org:3000?q=1#top",
+                        "127.0.0.1:8080/a%20b", "example.org:9000#section"] {
+            precondition(CommandLink.parse(address)?.absoluteString == "https://" + address, address)
+        }
+        for address in ["http://example.com:8080/docs", "com.example.app://open:42", "tel:12345", "com.example.app:item"] {
+            precondition(CommandLink.parse(address)?.absoluteString == address, address)
+        }
+        precondition(CommandLink.parse("example.com:65536") == nil)
+        let suite = "Recall.LinkChecks.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let old = Data("[]".utf8)
+        defaults.set(old, forKey: "commands.v1")
+        let model = AppModel(defaults: defaults)
+        let link = Command(name: "Web", sequence: [.up], action: .openURL("https://example.com"))
+        try model.save(link)
+        precondition(defaults.data(forKey: "commands.v1") == old)
+        precondition(AppModel(defaults: defaults).commands == [link])
+        model.remove(link)
+        precondition(AppModel(defaults: defaults).commands.isEmpty)
+        defaults.set(Data(), forKey: "commands.v2")
+        precondition((try? AppModel(defaults: defaults).save(link)) == nil)
+        precondition(defaults.data(forKey: "commands.v2") == Data())
     }
 }

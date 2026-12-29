@@ -8,7 +8,8 @@ struct CommandTargetPicker: View {
     @Binding var icon: AppModel.IconChange
     @Binding var pendingURL: URL?
     @Binding var error: String?
-    let chooseApplication: () -> Void
+    @Binding var name: String
+    let chooseApplication: (() -> Void)?
     let refocus: () -> Void
 
     @State private var selecting = false
@@ -53,8 +54,8 @@ struct CommandTargetPicker: View {
             .help("选择宽高相等的图片")
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(command.name.isEmpty ? "尚未选择应用" : command.name)
-                    .font(.headline).lineLimit(1).truncationMode(.middle)
+                TextField("指令名称", text: $name)
+                    .font(.headline).textFieldStyle(.plain)
                 HStack(spacing: 10) {
                     Button(custom ? "更换图标…" : "自定图标…") { selecting = true }
                     if custom {
@@ -73,8 +74,10 @@ struct CommandTargetPicker: View {
                 .disabled(importing)
             }
             Spacer(minLength: 4)
-            Button(command.name.isEmpty ? "选择应用…" : "更换应用…", action: chooseApplication)
-                .disabled(importing)
+            if let chooseApplication {
+                Button(command.action.applicationURL == nil ? "选择应用…" : "更换应用…", action: chooseApplication)
+                    .disabled(importing)
+            }
         }
         .padding(12)
         .background(.background, in: RoundedRectangle(cornerRadius: 10))

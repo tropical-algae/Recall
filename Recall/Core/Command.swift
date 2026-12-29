@@ -14,7 +14,34 @@ enum Direction: String, Codable, CaseIterable {
 }
 
 enum CommandAction: Codable, Equatable {
+    case runShortcut(id: UUID, name: String)
+    case openURL(String)
     case openApplication(bundleIdentifier: String, path: String)
+}
+
+enum CommandLink {
+    static func parse(_ input: String) -> URL? {
+        var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.rangeOfCharacter(from: .controlCharacters) == nil,
+              value.range(of: "%(?![0-9a-fA-F]{2})", options: .regularExpression) == nil else { return nil }
+        // Foundation treats the hostname in example.com:8080 as a scheme.
+        let authority = value.prefix { !"/?#".contains($0) }
+        let parts = authority.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        if parts.count == 2, parts[0].contains("."), !parts[1].isEmpty, parts[1].allSatisfy({ $0.isASCII && $0.isNumber }) {
+            guard UInt16(parts[1]) != nil else { return nil }
+            value = "https://" + value
+        } else if URLComponents(string: value)?.scheme == nil {
+            guard authority.contains(".") else { return nil }
+            value = "https://" + value
+        }
+        guard let url = URL(string: value), let scheme = url.scheme?.lowercased(),
+              !["javascript", "data", "file"].contains(scheme),
+              !value.dropFirst(scheme.count + 1).allSatisfy({ "/?#".contains($0) }) else { return nil }
+        if scheme == "http" || scheme == "https" {
+            guard let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        }
+        return url
+    }
 }
 
 struct Command: Codable, Identifiable, Equatable {
