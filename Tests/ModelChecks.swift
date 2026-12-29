@@ -298,6 +298,14 @@ extension ModelChecks {
                         "javascript:alert(1)", "data:,hello", "x://", "a\nb.com"] {
             precondition(CommandLink.parse(invalid) == nil, invalid)
         }
+        for address in ["example.com:8080/docs", "example.com:443", "sub.example.org:3000?q=1#top",
+                        "127.0.0.1:8080/a%20b", "example.org:9000#section"] {
+            precondition(CommandLink.parse(address)?.absoluteString == "https://" + address, address)
+        }
+        for address in ["http://example.com:8080/docs", "com.example.app://open:42", "tel:12345", "com.example.app:item"] {
+            precondition(CommandLink.parse(address)?.absoluteString == address, address)
+        }
+        precondition(CommandLink.parse("example.com:65536") == nil)
         let suite = "Recall.LinkChecks.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
